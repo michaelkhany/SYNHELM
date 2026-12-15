@@ -1,0 +1,4 @@
+# Installed automatically on first run into data/.deps (see synhelm/bootstrap.py).
+# Everything here is optional at runtime: the panel degrades gracefully without it,
+# so a machine with no network still starts.
+psutil>=5.9
