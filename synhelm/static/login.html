@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root{--bg:#0c0c0c;--line:#262626;--text:#cfcfcf;--muted:#7a7a7a;--accent:#5fd75f;--accent-text:#0c0c0c;--bad:#d75f5f;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#f6f5f1;--line:#d4d2ca;--text:#1f1f1f;--muted:#68685f;--accent:#1a7f37;--accent-text:#fff;--bad:#c62828;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 var(--mono)}
+main{margin:12vh auto 0;width:min(340px,90vw)}
+h1{font-size:15px;letter-spacing:.3em;margin:0 0 4px}
+.muted{color:var(--muted)}
+label{display:block;font-size:12px;color:var(--muted);margin:14px 0 4px}
+input{font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line);padding:7px 9px;width:100%}
+input:focus,button:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+button{font:inherit;font-weight:700;margin-top:18px;width:100%;padding:8px;cursor:pointer;background:var(--accent);border:1px solid var(--accent);color:var(--accent-text)}
+button:disabled{opacity:.5;cursor:default}
+.e{color:var(--bad);min-height:1.6em;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>{{TITLE}}</h1>
+  <div class="muted">Sign in to chat with the local model.</div>
+  <form id="f">
+    <label for="u">User name</label><input id="u" autocomplete="username" autocapitalize="none" required autofocus>
+    <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
+    <button id="b" type="submit">Sign in</button>
+    <div class="e" id="e" role="alert"></div>
+  </form>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+$("f").addEventListener("submit", async ev => {
+  ev.preventDefault(); $("e").textContent = ""; $("b").disabled = true;
+  try {
+    const r = await fetch("/__synhelm/login", {method: "POST", headers: {"Content-Type": "application/json"},
+                                               body: JSON.stringify({user: $("u").value, password: $("p").value})});
+    if (r.ok) return location.reload();
+    const d = await r.json().catch(() => ({}));
+    $("e").textContent = (d.error && d.error.message) || "Sign-in failed.";
+  } catch (x) { $("e").textContent = "Cannot reach the server."; }
+  $("b").disabled = false;
+});
+</script>
+</body>
+</html>

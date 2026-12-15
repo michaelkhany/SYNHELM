@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYNHELM - Synchronize. Control. Orchestrate.</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#fff; --line:#dfe2e8; --text:#1b1f27; --muted:#667085; --accent:#2f6feb; --accent-text:#fff;
+  --ok:#17803d; --warn:#a15c00; --bad:#c62828; --soft:#eef1f6; --code:#f1f3f7;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1218; --panel:#171b23; --line:#2a303c; --text:#e6e9ef; --muted:#98a2b3; --accent:#5b93ff; --accent-text:#0b1020;
+  --ok:#4cc38a; --warn:#e0a23c; --bad:#ff6b6b; --soft:#1e232d; --code:#10141b;
+}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.app{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:0;height:100vh}
+nav h1{font-size:15px;margin:0 8px 2px}
+nav h1.brand{letter-spacing:.42em;font-size:16px;font-weight:800}
+nav .tag{font-size:11.5px;margin:0 8px 4px;color:var(--accent);font-weight:600}
+nav .ver{color:var(--muted);font-size:11.5px;margin:0 8px 14px}
+nav button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--text);
+  padding:8px 10px;border-radius:7px;font:inherit;cursor:pointer;margin-bottom:2px}
+nav button:hover{background:var(--soft)}
+nav button.on{background:var(--accent);color:var(--accent-text);font-weight:600}
+main{padding:22px 28px 120px;max-width:1080px;width:100%}
+section{display:none}
+section.on{display:block}
+h2{font-size:20px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:15px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:180px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+input[type=text],input[type=number],input[type=password],select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;
+  background:var(--bg);color:var(--text);font:inherit}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{padding:7px 13px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.btn.danger{color:var(--bad)}
+.btn.small{padding:4px 9px;font-size:12.5px}
+.btn:disabled{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;white-space:nowrap}
+.mono{font-family:var(--mono);font-size:12.5px;word-break:break-all}
+.muted{color:var(--muted)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--soft);color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted);margin-right:6px}
+.dot.ready{background:var(--ok)} .dot.loading{background:var(--warn)} .dot.crashed{background:var(--bad)}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px;margin:0;overflow:auto;font:12px/1.5 var(--mono);max-height:340px;white-space:pre-wrap;word-break:break-word}
+.step{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--muted);display:grid;place-items:center;font-weight:700;font-size:13px}
+.step.done .n{background:var(--ok);color:#fff}
+.step .body{flex:1}
+.step .t{font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--panel);color:var(--text);padding:7px 14px;font:inherit;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--accent-text);font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;text-align:left}
+.chip:hover{border-color:var(--accent)}
+.chip small{display:block;color:var(--muted)}
+.empty{color:var(--muted);padding:18px 4px;text-align:center}
+.bar{height:6px;background:var(--soft);border-radius:4px;overflow:hidden;margin:6px 0 4px}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+.bar.ind i{width:35%;animation:slide 1.2s infinite ease-in-out}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+#jobs{position:fixed;right:18px;bottom:18px;width:360px;max-width:calc(100vw - 36px);display:flex;flex-direction:column;gap:8px;z-index:20}
+.job{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.job .t{font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.job .m{font-size:12px;color:var(--muted);word-break:break-word}
+.job.error{border-color:var(--bad)} .job.error .m{color:var(--bad);white-space:pre-wrap}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;gap:6px;align-items:center}
+#toast div{background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;max-width:80vw;white-space:pre-wrap}
+#toast div.bad{background:var(--bad);color:#fff}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:16px;width:min(640px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.fs{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:10px 0}
+.fs button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);padding:7px 10px;font:inherit;cursor:pointer}
+.fs button:hover{background:var(--soft)}
+.note{font-size:12.5px;color:var(--muted);margin-top:8px}
+a{color:var(--accent)}
+/* ---- terminal theme, minimal ---- */
+:root{
+  --bg:#0c0c0c; --panel:#0c0c0c; --line:#262626; --text:#cfcfcf; --muted:#7a7a7a; --accent:#5fd75f; --accent-text:#0c0c0c;
+  --ok:#5fd75f; --warn:#d7af5f; --bad:#d75f5f; --soft:#161616; --code:#0c0c0c;
+  --btn-line:#4a4a4a; --btn-text:#f0f0f0; --accent-hi:#8cf08c; --ph:#444;
+  color-scheme:dark;
+}
+:root[data-theme=light]{
+  --bg:#f6f5f1; --panel:#f6f5f1; --line:#d4d2ca; --text:#1f1f1f; --muted:#68685f; --accent:#1a7f37; --accent-text:#ffffff;
+  --ok:#1a7f37; --warn:#8a5a00; --bad:#c62828; --soft:#eae8e1; --code:#f6f5f1;
+  --btn-line:#8f8d85; --btn-text:#111111; --accent-hi:#116329; --ph:#a3a199;
+  color-scheme:light;
+}
+body{font:13.5px/1.6 var(--mono)}
+::selection{background:var(--accent);color:var(--accent-text)}
+*{scrollbar-width:thin;scrollbar-color:var(--line) var(--bg);border-radius:0 !important}
+.app{grid-template-columns:190px 1fr}
+nav{background:var(--bg);border-right:1px solid var(--line)}
+nav h1.brand{letter-spacing:.38em;font-weight:700;color:var(--text)}
+nav h1.brand::after{content:"_";color:var(--accent);animation:blink 1.1s steps(1) infinite;letter-spacing:0}
+@keyframes blink{50%{opacity:0}}
+nav .tag{color:var(--muted);font-weight:400}
+nav button{justify-content:flex-start;padding:4px 8px;color:var(--muted)}
+nav button::before{content:"  ";white-space:pre}
+nav button > span{margin-left:auto}
+nav button:hover{background:none;color:var(--text)}
+nav button.on{background:none;color:var(--accent);font-weight:400}
+nav button.on::before{content:"> "}
+main{max-width:980px}
+h2{font-size:14px;font-weight:700;text-transform:lowercase;margin-bottom:0}
+h2::before{content:"$ ";color:var(--accent)}
+.sub{margin-bottom:22px}
+.sub::before{content:"# "}
+.card{background:none;border:0;border-top:1px solid var(--line);padding:16px 0 6px;margin-bottom:12px}
+.card h3{font-size:13.5px;font-weight:400;color:var(--muted);text-transform:lowercase;margin-bottom:12px}
+.card h3::before{content:"## "}
+label{font-size:12px}
+input[type=text],input[type=number],input[type=password],select{background:none;border:0;border-bottom:1px solid var(--line);padding:5px 2px;
+  color:var(--text);font-family:var(--mono);caret-color:var(--accent)}
+select option{background:var(--bg)}
+input:focus,select:focus{outline:0;border-bottom-color:var(--accent)}
+button:focus-visible{outline:1px dotted var(--accent);outline-offset:2px}
+input::placeholder{color:var(--ph)}
+.btn{background:var(--soft);border:1px solid var(--btn-line);padding:4px 12px;color:var(--btn-text);font-family:var(--mono);cursor:pointer}
+.btn.small{padding:2px 9px;font-size:12.5px}
+.btn:hover:not(:disabled){background:var(--btn-text);border-color:var(--btn-text);color:var(--bg)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:700}
+.btn.primary:hover:not(:disabled){background:var(--accent-hi);border-color:var(--accent-hi);color:var(--accent-text)}
+.btn.danger{background:none;border-color:var(--bad);color:var(--bad)}
+.btn.danger:hover:not(:disabled){background:var(--bad);border-color:var(--bad);color:var(--bg)}
+.btn:disabled{opacity:.35;cursor:default}
+.btn + .btn{margin-left:4px}
+.row > .btn + .btn{margin-left:0}
+.pill{background:none;padding:0;font-weight:400;font-size:12.5px}
+nav .pill{color:var(--muted)}
+.dot{width:7px;height:7px}
+.dot.loading{animation:blink .8s steps(1) infinite}
+th{font-weight:400;border-bottom:1px solid var(--line)}
+td{border-bottom:0;padding:6px 8px}
+td:first-child,th:first-child{padding-left:0}
+pre{background:none;border:0;border-left:1px solid var(--line);padding:2px 0 2px 12px;color:var(--muted)}
+.step{border-bottom:0;padding:7px 0}
+.step .n{background:none;width:auto;height:auto;color:var(--muted);font-weight:400}
+.step .n::before{content:"["} .step .n::after{content:"]"}
+.step.done .n{background:none;color:var(--ok)}
+.seg{border:0;gap:14px}
+.seg button{font-family:var(--mono);background:none;padding:3px 0;color:var(--text);cursor:pointer}
+.seg button::before{content:"( ) "}
+.seg button.on{background:none;color:var(--accent);font-weight:700}
+.seg button.on::before{content:"(x) "}
+.chips{gap:8px}
+.chip{background:none;border:1px solid var(--line);padding:5px 10px;font-family:var(--mono);cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.bar{height:2px;background:var(--line);margin:8px 0}
+.job{background:var(--bg);border:1px solid var(--line);box-shadow:none}
+#toast div{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+#toast div.bad{background:var(--bg);color:var(--bad);border-color:var(--bad)}
+dialog{background:var(--bg);border:1px solid var(--line);color:var(--text)}
+.fs{border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fs button{font-family:var(--mono);border-bottom:0;padding:3px 0}
+.fs button:hover{background:none;color:var(--accent)}
+.empty{text-align:left;padding:6px 0}
+#tool-list td:first-child{width:58%}
+textarea{width:100%;background:none;border:1px solid var(--line);color:var(--text);font:inherit;padding:6px 8px;resize:vertical}
+textarea:focus{outline:0;border-color:var(--accent)}
+label.check{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text);margin:0 18px 0 0;cursor:pointer}
+label.check input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+button.link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font-size:inherit}
+#qrdlg{background:#fff;border:0;padding:22px 22px 16px;width:auto;max-width:92vw;text-align:center;cursor:pointer}
+#qrdlg svg{display:block;width:min(70vmin,420px);height:auto;margin:0 auto}
+#qrdlg a{display:block;margin-top:12px;color:#000;font:15px var(--mono);word-break:break-all}
+nav button.theme{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;font-size:12px}
+nav button.theme::before{content:"  "}
+@media (prefers-reduced-motion:reduce){nav h1.brand::after,.dot.loading,.bar.ind i{animation:none}}
+@media (max-width:760px){.app{grid-template-columns:1fr}nav{position:static;height:auto;display:flex;flex-wrap:wrap;gap:4px;border-right:0;border-bottom:1px solid var(--line)}
+  nav h1,nav .ver{width:100%}nav button{width:auto}main{padding:16px}}
+</style>
+<script>document.documentElement.dataset.theme = localStorage.getItem('synhelm-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');</script>
+</head>
+<body>
+<div class="app">
+<nav>
+  <h1 class="brand">SYNHELM</h1>
+  <div class="tag">Synchronize. Control. Orchestrate.</div>
+  <div class="ver"><span id="ver"></span> &middot; by Dr. Michael B.Khani, Ing.</div>
+  <button data-tab="overview" class="on">Overview</button>
+  <button data-tab="models">Models <span class="pill" id="nav-models">0</span></button>
+  <button data-tab="download">Download</button>
+  <button data-tab="server">Server <span id="nav-server"></span></button>
+  <button data-tab="tools">Tools</button>
+  <button data-tab="opencode">opencode</button>
+  <button data-tab="network">Network <span id="nav-share"></span></button>
+  <button data-tab="settings">Settings</button>
+  <button data-act="theme" id="theme-btn" class="theme" title="Switch between light and dark"></button>
+</nav>
+<main>
+
+<section id="overview" class="on">
+  <h2>Overview</h2>
+  <p class="sub">Four steps from nothing to opencode running on a model on this machine.</p>
+  <div class="card" id="steps"></div>
+  <div class="card"><h3>This machine</h3><div id="sysinfo" class="muted"></div></div>
+</section>
+
+<section id="models">
+  <h2>Models</h2>
+  <p class="sub">GGUF models available to serve. Files you link stay where they are.</p>
+  <div class="card"><div id="model-list"></div></div>
+  <div class="card">
+    <h3>Load a model from disk</h3>
+    <div class="row">
+      <input type="text" id="imp-path" class="grow" placeholder="Path to a .gguf file, or a folder of models">
+      <button class="btn" data-act="browse" data-target="imp-path" data-mode="any">Browse</button>
+      <select id="imp-mode" style="width:auto">
+        <option value="link">Use in place (link)</option>
+        <option value="copy">Copy into library</option>
+        <option value="move">Move into library</option>
+      </select>
+      <button class="btn primary" data-act="import">Load</button>
+    </div>
+    <div class="note">Library folder: <span class="mono" id="lib-dir"></span></div>
+    <div id="linked-dirs"></div>
+  </div>
+</section>
+
+<section id="download">
+  <h2>Download from Hugging Face</h2>
+  <p class="sub">Search GGUF repositories, pick a file size that fits your memory, download with resume.</p>
+  <div class="card">
+    <h3>Well-known models</h3>
+    <div id="starters"></div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <input type="text" id="hf-q" class="grow" placeholder="Search (e.g. qwen coder) or paste owner/repository">
+      <button class="btn primary" data-act="hf-search">Search</button>
+    </div>
+    <div id="hf-results" style="margin-top:10px"></div>
+  </div>
+  <div class="card" id="hf-files-card" style="display:none"><h3 id="hf-repo"></h3><div id="hf-files"></div></div>
+</section>
+
+<section id="server">
+  <h2>Server</h2>
+  <p class="sub">The local OpenAI-compatible endpoint that opencode connects to.</p>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><span class="dot" id="srv-dot"></span><b id="srv-state"></b> <span class="muted" id="srv-model"></span></div>
+      <div class="row">
+        <button class="btn small" data-act="srv-chat" id="srv-chat">Open chat</button>
+        <button class="btn small" data-act="srv-test" id="srv-test">Test</button>
+        <button class="btn small danger" data-act="srv-stop" id="srv-stop">Stop</button>
+      </div>
+    </div>
+    <div class="note">API: <span class="mono" id="srv-url"></span> <button class="btn small" data-act="copy-url">Copy</button></div>
+    <div class="note" id="srv-hint" style="color:var(--bad);display:none"></div>
+    <div class="note" id="srv-test-out"></div>
+  </div>
+  <div class="card">
+    <h3>Start a model</h3>
+    <div class="row" style="margin-bottom:12px">
+      <div class="seg" id="compute">
+        <button data-act="compute" data-mode="gpu">GPU accelerated</button>
+        <button data-act="compute" data-mode="cpu">CPU only</button>
+      </div>
+      <span class="note" id="compute-note" style="margin:0"></span>
+    </div>
+    <div class="grid">
+      <div style="grid-column:1/-1"><label for="st-model">Model</label><select id="st-model"></select></div>
+      <div><label for="st-ctx">Context window (tokens)</label><input type="number" id="st-ctx" min="512" step="1024"></div>
+      <div><label for="st-ngl">GPU layers</label><input type="text" id="st-ngl" placeholder="auto"></div>
+      <div><label for="st-threads">CPU threads (0 = auto)</label><input type="number" id="st-threads" min="0"></div>
+      <div><label for="st-port">Port</label><input type="number" id="st-port" min="1" max="65535"></div>
+      <div style="grid-column:1/-1"><label for="st-extra">Extra llama-server arguments</label><input type="text" id="st-extra" placeholder="optional"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" data-act="srv-start">Start server</button>
+      <span class="note" style="margin:0">Agents need room: 16k context is a practical minimum for opencode, 32k is comfortable.</span>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Engine (llama.cpp)</h3>
+    <div id="engine-info"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" data-act="eng-list">Show available builds</button>
+      <button class="btn" data-act="eng-archive">Install from archive (offline)</button>
+      <button class="btn" data-act="eng-custom">Use my own llama-server</button>
+    </div>
+    <div id="engine-assets" style="margin-top:10px"></div>
+  </div>
+  <div class="card"><h3>Log</h3><pre id="srv-log">No log yet.</pre></div>
+</section>
+
+<section id="tools">
+  <h2>Tools</h2>
+  <p class="sub">Offline companions for the agent and the model. Installed into the panel's data folder; nothing touches your system PATH.</p>
+  <div class="card"><div id="tool-list"><div class="empty">Loading</div></div></div>
+  <div class="card">
+    <h3>Model utilities <span class="muted" style="font-weight:400">(shipped with the engine)</span></h3>
+    <div class="grid">
+      <div style="grid-column:1/-1"><label for="ut-model">Model</label><select id="ut-model"></select></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" data-act="bench">Benchmark speed</button>
+      <select id="ut-quant" style="width:auto"></select>
+      <button class="btn" data-act="quantize">Make a smaller copy</button>
+    </div>
+    <div class="note">Re-quantizing a model that is already compressed loses some quality; starting from an F16 or Q8 file gives the best result.</div>
+    <pre id="bench-out" style="margin-top:10px;display:none"></pre>
+  </div>
+</section>
+
+<section id="opencode">
+  <h2>opencode</h2>
+  <p class="sub">Point the opencode agent at your local server.</p>
+  <div class="card"><div id="oc-status"></div></div>
+  <div class="card">
+    <h3>Write the provider configuration</h3>
+    <div class="grid">
+      <div><label for="oc-scope">Where</label>
+        <select id="oc-scope"><option value="global">All projects (global config)</option><option value="project">One project folder</option></select></div>
+      <div><label for="oc-default">Default model in opencode</label><select id="oc-default"></select></div>
+      <div style="grid-column:1/-1;display:none" id="oc-proj-wrap"><label for="oc-proj">Project folder</label>
+        <div class="row"><input type="text" id="oc-proj" class="grow"><button class="btn" data-act="browse" data-target="oc-proj" data-mode="dir">Browse</button></div></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" data-act="oc-write">Write config</button>
+      <button class="btn" data-act="oc-preview">Preview</button>
+    </div>
+    <div class="note">Existing settings are kept and the previous file is saved as a .bak copy. Every model in your library is listed, so switching models later needs no rewrite.</div>
+    <pre id="oc-preview" style="margin-top:10px;display:none"></pre>
+  </div>
+  <div class="card">
+    <h3>Launch</h3>
+    <div class="row">
+      <input type="text" id="oc-run-dir" class="grow" placeholder="Project folder to open">
+      <button class="btn" data-act="browse" data-target="oc-run-dir" data-mode="dir">Browse</button>
+      <button class="btn primary" data-act="oc-launch">Open opencode</button>
+    </div>
+    <div class="note">Opens a terminal window with the panel's tools (ripgrep, fzf, ...) on PATH. From a terminal: <span class="mono">python run.py opencode run</span></div>
+  </div>
+</section>
+
+<section id="network">
+  <h2>Network</h2>
+  <p class="sub">Let other devices on your network chat with the model. Only the chat page is shared; this panel and the model API stay on this computer.</p>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><span class="dot" id="sh-dot"></span><b id="sh-state"></b></div>
+      <div class="row"><button class="btn primary" data-act="share-start" id="sh-start">Start sharing</button>
+        <button class="btn danger" data-act="share-stop" id="sh-stop">Stop</button></div>
+    </div>
+    <div id="sh-urls" class="note"></div>
+    <div class="note">The first time, your firewall may ask whether Python may accept connections: allow it for private networks. Traffic is not encrypted, so share only on a network you trust and never forward this port to the internet.</div>
+  </div>
+  <div class="card">
+    <h3>Users</h3>
+    <div id="sh-users"></div>
+    <div class="row" style="margin-top:12px">
+      <input type="text" id="su-name" placeholder="user name" style="width:180px" autocomplete="off">
+      <input type="password" id="su-pass" placeholder="password (6+ characters)" style="width:230px" autocomplete="new-password">
+      <button class="btn" data-act="user-add">Add user</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Access and limits</h3>
+    <div class="grid">
+      <div><label for="ss-bind">Listen on</label><select id="ss-bind"></select></div>
+      <div><label for="ss-port">Port</label><input type="number" id="ss-port" min="1" max="65535"></div>
+      <div><label for="ss-title">Page title</label><input type="text" id="ss-title" maxlength="60"></div>
+      <div><label for="ss-session_hours">Login lasts (hours)</label><input type="number" id="ss-session_hours" min="1"></div>
+      <div><label for="ss-max_tokens">Longest reply in tokens (0 = no limit)</label><input type="number" id="ss-max_tokens" min="0"></div>
+      <div><label for="ss-max_input_chars">Longest conversation (characters)</label><input type="number" id="ss-max_input_chars" min="200"></div>
+      <div><label for="ss-per_minute">Messages per user per minute (0 = no limit)</label><input type="number" id="ss-per_minute" min="0"></div>
+      <div><label for="ss-per_day">Messages per user per day (0 = no limit)</label><input type="number" id="ss-per_day" min="0"></div>
+      <div><label for="ss-max_concurrent">Replies generated at once</label><input type="number" id="ss-max_concurrent" min="1"></div>
+      <div style="grid-column:1/-1"><label for="ss-system_prompt">Instructions given to the model before every conversation (optional)</label>
+        <textarea id="ss-system_prompt" rows="3" maxlength="8000"></textarea></div>
+      <div style="grid-column:1/-1" class="row">
+        <label class="check"><input type="checkbox" id="ss-require_login"> Require a user name and password</label>
+        <label class="check"><input type="checkbox" id="ss-lan_only"> Accept local-network addresses only</label>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" data-act="share-save">Save</button>
+      <span class="note" style="margin:0">Users and limits apply immediately. A new port or address applies the next time sharing starts.</span></div>
+  </div>
+</section>
+
+<section id="settings">
+  <h2>Settings</h2>
+  <p class="sub">Stored in <span class="mono" id="home-dir"></span></p>
+  <div class="card">
+    <div class="grid">
+      <div style="grid-column:1/-1"><label for="se-models">Models folder</label>
+        <div class="row"><input type="text" id="se-models" class="grow"><button class="btn" data-act="browse" data-target="se-models" data-mode="dir">Browse</button></div></div>
+      <div><label for="se-host">Server listen address</label><input type="text" id="se-host"></div>
+      <div><label for="se-endpoint">Hugging Face endpoint (or mirror)</label><input type="text" id="se-endpoint"></div>
+      <div><label for="se-token">Hugging Face token <span id="se-token-set"></span></label><input type="password" id="se-token" placeholder="leave blank to keep" autocomplete="off"></div>
+      <div><label for="se-key">Server API key <span id="se-key-set"></span></label><input type="password" id="se-key" placeholder="leave blank to keep" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" data-act="save-settings">Save</button>
+      <button class="btn" data-act="clear-secrets">Clear token and API key</button>
+    </div>
+    <div class="note">Keep the listen address at 127.0.0.1 unless other machines must reach the server; if you open it up, set an API key.</div>
+  </div>
+</section>
+</main>
+</div>
+
+<div id="jobs"></div>
+<div id="toast"></div>
+<dialog id="qrdlg" aria-label="QR code for the chat address">
+  <div id="qr-img"></div>
+  <a id="qr-link" target="_blank" rel="noopener"></a>
+</dialog>
+<dialog id="picker">
+  <b id="pk-title">Choose</b>
+  <div class="row" style="margin-top:8px"><input type="text" id="pk-path" class="grow"><button class="btn" data-act="pk-go">Go</button></div>
+  <div class="fs" id="pk-list"></div>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn" data-act="pk-cancel">Cancel</button>
+    <button class="btn primary" data-act="pk-choose" id="pk-choose">Use this folder</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const size = n => { n = Number(n) || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + " " + u[i]; };
+let S = null, formsFilled = false, seenJobs = {}, dismissed = new Set(), benchJob = 0, toolsData = null, pk = {};
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  let r;
+  try { r = await fetch(path, opt); } catch (e) { throw new Error("The panel is not responding. Is it still running?"); }
+  const data = await r.json().catch(() => ({error: "Bad response"}));
+  if (!r.ok || data.error) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+function toast(msg, bad) {
+  const d = document.createElement("div"); d.textContent = msg; if (bad) d.className = "bad";
+  $("toast").appendChild(d); setTimeout(() => d.remove(), bad ? 9000 : 4000);
+}
+async function run(fn, okMsg) {
+  try { const r = await fn(); if (okMsg) toast(typeof okMsg === "function" ? okMsg(r) : okMsg); refresh(); return r; }
+  catch (e) { toast(e.message, true); }
+}
+
+function fit(bytes) {
+  if (!S) return "";
+  const need = bytes * 1.15, ram = S.sys.ram, vram = Math.max(0, ...S.sys.gpus.map(g => g.vram));
+  if (S.settings.compute === "gpu" && vram && need < vram) return '<span class="pill ok">fits GPU</span>';
+  if (need < ram * 0.8) return S.settings.compute === "gpu" && vram ? '<span class="pill warn">GPU + RAM</span>' : '<span class="pill ok">fits RAM</span>';
+  return '<span class="pill bad">too large</span>';
+}
+function modelOptions(sel, keep) {
+  const el = $(sel), cur = keep ?? el.value;
+  el.innerHTML = S.models.length ? S.models.map(m => `<option value="${esc(m.id)}">${esc(m.id)} (${size(m.size)})</option>`).join("")
+                                 : '<option value="">No models yet</option>';
+  if (cur && S.models.some(m => m.id === cur)) el.value = cur;
+}
+
+function render() {
+  const s = S, srv = s.server, eng = s.engine, oc = s.opencode;
+  $("ver").textContent = "v" + s.version;
+  $("nav-models").textContent = s.models.length;
+  $("nav-server").innerHTML = `<span class="dot ${srv.state}" style="margin:0"></span>`;
+  $("home-dir").textContent = s.home; $("lib-dir").textContent = s.settings.models_dir;
+
+  // overview
+  const running = srv.state === "ready" || srv.state === "loading";
+  const steps = [
+    [eng.installed, "Engine", eng.installed ? `llama.cpp ${esc(eng.version)} <span class="pill">${esc(eng.kind)}</span>` : "llama.cpp is not installed yet.",
+      eng.installed ? "" : `<button class="btn primary small" data-act="eng-install" data-name="">Install (${s.settings.compute.toUpperCase()} build)</button>`],
+    [s.models.length > 0, "Model", s.models.length ? `${s.models.length} model(s) in the library.` : "Download a model or load one from disk.",
+      `<button class="btn small" data-go="download">Download</button> <button class="btn small" data-go="models">Load from disk</button>`],
+    [srv.state === "ready", "Server", running ? `${esc(srv.model)} is ${srv.state} at <span class="mono">${esc(srv.base_url)}</span>` :
+      (srv.state === "crashed" ? "The server stopped unexpectedly. " + esc(srv.hint || "See the log on the Server tab.") : "Not running."),
+      `<button class="btn small" data-go="server">${running ? "Manage" : "Start a model"}</button>`],
+    [oc.installed && oc.configured, "opencode", (oc.installed ? `opencode ${esc(oc.version)}` : "opencode is not installed") + ", " +
+      (oc.configured ? "local provider configured." : "not connected to the local server yet."),
+      (oc.installed ? "" : `<button class="btn primary small" data-act="tool-install" data-id="opencode">Install opencode</button> `) +
+      `<button class="btn small" data-go="opencode">${oc.configured ? "Open" : "Connect"}</button>`],
+  ];
+  $("steps").innerHTML = steps.map((x, i) => `<div class="step ${x[0] ? "done" : ""}"><div class="n">${x[0] ? "&#10003;" : i + 1}</div>
+    <div class="body"><div class="t">${x[1]}</div><div class="muted">${x[2]}</div></div><div>${x[3]}</div></div>`).join("");
+  const g = s.sys.gpus.map(x => `${esc(x.name)} (${size(x.vram)})`).join(", ") || "no dedicated GPU detected";
+  $("sysinfo").innerHTML = `${esc(s.sys.platform)} ${esc(s.sys.arch)} &middot; ${s.sys.cpus} CPU threads &middot; ${size(s.sys.ram)} RAM &middot; ${g}
+    &middot; ${size(s.disk_free)} free in the models folder`;
+
+  // models
+  $("model-list").innerHTML = s.models.length ? `<table><tr><th>Model</th><th class="num">Size</th><th>Quant</th><th class="num">Native context</th><th>Tools</th><th></th><th></th></tr>` +
+    s.models.map(m => `<tr><td><b>${esc(m.id)}</b>${srv.model === m.id && running ? ' <span class="pill ok">serving</span>' : ""}
+      <div class="muted mono" title="${esc(m.path)}">${esc(m.meta.error ? "Unreadable: " + m.meta.error : m.path)}</div></td>
+      <td class="num">${size(m.size)}</td><td>${esc(m.quant || "-")}</td><td class="num">${m.meta.context_length ? m.meta.context_length.toLocaleString() : "-"}</td>
+      <td>${m.meta.tools ? '<span class="pill ok">yes</span>' : '<span class="pill" title="The chat template does not mention tools; an agent may not work well">unknown</span>'}</td>
+      <td>${fit(m.size)}</td>
+      <td class="num"><button class="btn small primary" data-act="start-model" data-id="${esc(m.id)}">Serve</button>
+      <button class="btn small" data-act="export" data-id="${esc(m.id)}">Save to...</button>
+      <button class="btn small danger" data-act="remove" data-id="${esc(m.id)}" data-src="${m.source}">${m.source === "linked" ? "Unlink" : "Delete"}</button></td></tr>`).join("") + "</table>"
+    : '<div class="empty">No models yet. Download one, or load a .gguf file from disk below.</div>';
+  $("linked-dirs").innerHTML = s.settings.extra_dirs.length ? '<div class="note">Linked folders: ' + s.settings.extra_dirs.map(d => `<span class="mono">${esc(d)}</span>`).join(", ") + "</div>" : "";
+
+  // server
+  $("srv-dot").className = "dot " + srv.state;
+  $("srv-state").textContent = {ready: "Running", loading: "Loading model", stopped: "Stopped", crashed: "Stopped unexpectedly", error: "Not responding"}[srv.state] || srv.state;
+  $("srv-model").textContent = running ? `${srv.model} · ${(srv.compute || "").toUpperCase()} · context ${srv.ctx}` : "";
+  $("srv-url").textContent = srv.base_url;
+  $("srv-hint").textContent = srv.state === "crashed" ? (srv.hint || "See the log below for the reason.") : "";
+  $("srv-hint").style.display = srv.state === "crashed" ? "" : "none";
+  $("srv-stop").disabled = !running; $("srv-test").disabled = $("srv-chat").disabled = srv.state !== "ready";
+  document.querySelectorAll("#compute button").forEach(b => b.classList.toggle("on", b.dataset.mode === s.settings.compute));
+  $("compute-note").textContent = s.settings.compute === "cpu" ? "Runs entirely on the processor. Slower, works on any machine."
+    : (eng.ready_for_mode ? "Uses your graphics card when one is available." : "A GPU-capable engine will be downloaded automatically.");
+  $("st-ngl").disabled = s.settings.compute === "cpu";
+  $("engine-info").innerHTML = (eng.installed ? `<div>Active: <b>${esc(eng.version)}</b> <span class="pill">${esc(eng.kind)}</span>${eng.pinned ? ' <span class="pill warn">custom, pinned</span>' : ""}
+      <div class="muted mono">${esc(eng.path)}</div></div>` : '<div class="muted">No engine installed. It is downloaded automatically the first time you start a model.</div>') +
+    (eng.builds.length ? "<table style='margin-top:8px'>" + eng.builds.map(b => `<tr><td>${esc(b.asset)}</td><td><span class="pill">${esc(b.kind)}</span></td>
+      <td>${b.active ? '<span class="pill ok">in use</span>' : ""}</td><td class="num"><button class="btn small danger" data-act="eng-remove" data-folder="${esc(b.folder)}">Remove</button></td></tr>`).join("") + "</table>" : "");
+
+  // opencode
+  $("oc-status").innerHTML = `<div class="row" style="justify-content:space-between"><div>
+      <div>${oc.installed ? `<span class="pill ok">installed</span> opencode ${esc(oc.version)} <span class="muted mono">${esc(oc.path)}</span>` : '<span class="pill warn">not installed</span> opencode was not found on this machine.'}</div>
+      <div style="margin-top:6px">${oc.configured ? '<span class="pill ok">connected</span>' : '<span class="pill warn">not connected</span>'} <span class="mono muted">${esc(oc.config_path)}</span>
+      ${oc.default_model ? ` &middot; default <span class="mono">${esc(oc.default_model)}</span>` : ""}</div></div>
+      ${oc.installed ? "" : '<button class="btn primary" data-act="tool-install" data-id="opencode">Install opencode</button>'}</div>`;
+
+  modelOptions("st-model"); modelOptions("ut-model");
+  const d = $("oc-default"), cur = d.value;
+  d.innerHTML = '<option value="">Leave unchanged</option>' + s.models.map(m => `<option value="${esc(m.id)}">${esc(m.id)}</option>`).join("");
+  d.value = cur && s.models.some(m => m.id === cur) ? cur : (formsFilled ? "" : (srv.model || ""));
+
+  if (!formsFilled) {
+    const c = s.settings;
+    $("st-ctx").value = c.ctx; $("st-ngl").value = c.gpu_layers === "auto" ? "" : c.gpu_layers; $("st-threads").value = c.threads;
+    $("st-port").value = c.port; $("st-extra").value = c.extra_args; $("se-models").value = c.models_dir; $("se-host").value = c.host;
+    $("se-endpoint").value = c.hf_endpoint;
+    if (srv.model) $("st-model").value = srv.model;
+    formsFilled = true;
+  }
+  $("se-token-set").textContent = s.settings.hf_token_set ? "(set)" : ""; $("se-key-set").textContent = s.settings.api_key_set ? "(set)" : "";
+  renderJobs();
+}
+
+function renderJobs() {
+  let needTools = false;
+  for (const j of S.jobs) {
+    const prev = seenJobs[j.id];
+    if (prev === "running" && j.status !== "running") {
+      if (j.status === "done") {
+        toast(j.kind === "server" && j.result ? j.result : j.title + ": done");
+        if (["tool", "engine"].includes(j.kind)) needTools = true;
+        if (j.kind === "server") $("st-ctx").value = S.settings.ctx;   // may have been reduced to fit memory
+      }
+      if (j.id === benchJob) { $("bench-out").style.display = "block"; $("bench-out").textContent = j.status === "done" ? j.result : (j.error || j.status); }
+    }
+    seenJobs[j.id] = j.status;
+  }
+  if (needTools) loadTools();
+  const now = Date.now() / 1000;
+  const show = S.jobs.filter(j => !dismissed.has(j.id) && (j.status === "running" || j.status === "error" || now - j.finished < 6)).slice(0, 5);
+  $("jobs").innerHTML = show.map(j => {
+    const pct = j.total ? Math.min(100, 100 * j.done / j.total) : 0;
+    const detail = j.status === "error" ? esc(j.error) : j.status !== "running" ? j.status
+      : (j.total ? `${size(j.done)} / ${size(j.total)}${j.speed ? " · " + size(j.speed) + "/s" : ""} · ` : "") + esc(j.message);
+    return `<div class="job ${j.status}"><div class="t"><span>${esc(j.title)}</span>
+      <button class="btn small" data-act="${j.status === "running" ? "job-cancel" : "job-dismiss"}" data-id="${j.id}">${j.status === "running" ? "Cancel" : "Close"}</button></div>
+      ${j.status === "running" ? `<div class="bar ${j.total ? "" : "ind"}"><i style="${j.total ? "width:" + pct + "%" : ""}"></i></div>` : ""}
+      <div class="m">${detail}</div></div>`;
+  }).join("");
+}
+
+let timer = null;
+async function refresh() {
+  clearTimeout(timer);
+  try { S = await api("/api/state"); render(); if (activeTab() === "server") loadLog(); if (activeTab() === "network") loadShare(); }
+  catch (e) { $("srv-state") && ($("nav-server").innerHTML = ""); }
+  const busy = S && (S.jobs.some(j => j.status === "running") || S.server.state === "loading");
+  timer = setTimeout(refresh, busy ? 1000 : 3000);
+}
+const themeLabel = () => { $("theme-btn").textContent = document.documentElement.dataset.theme === 'light' ? 'theme: light' : 'theme: dark'; };
+themeLabel();
+const SHARE_KEYS = ["port", "title", "session_hours", "max_tokens", "max_input_chars", "per_minute", "per_day", "max_concurrent", "system_prompt"];
+let shareFilled = false;
+async function loadShare() {
+  let p; try { p = await api("/api/share"); } catch (e) { return; }
+  const st = p.status, s = p.settings;
+  $("nav-share").innerHTML = st.running ? '<span class="dot ready" style="margin:0"></span>' : "";
+  $("sh-dot").className = "dot " + (st.running ? "ready" : "");
+  $("sh-state").textContent = st.running ? "Sharing is on" : "Sharing is off";
+  $("sh-start").disabled = st.running; $("sh-stop").disabled = !st.running;
+  $("sh-urls").innerHTML = st.urls.length ? (st.running ? "Open on another device: " : "Address once started: ") + st.urls.map(u => `<button class="link mono" data-act="qr" data-url="${esc(u)}" title="Show a QR code for this address">${esc(u)}</button> <button class="btn small" data-act="qr" data-url="${esc(u)}">QR code</button>`).join(" or ") +
+      (st.running && S && S.server.state !== "ready" ? '<div style="color:var(--warn)">No model is running, so visitors can sign in but not chat. Start one on the Server page.</div>' : "")
+    : "No local network address was found. Is this computer connected to a network?";
+  $("sh-users").innerHTML = p.users.length ? "<table><tr><th>User</th><th>Status</th><th class='num'>Messages today</th><th class='num'>Tokens today</th><th></th></tr>" + p.users.map(u =>
+      `<tr><td><b>${esc(u.name)}</b></td><td>${u.enabled ? '<span class="pill ok">enabled</span>' : '<span class="pill warn">disabled</span>'}</td>
+       <td class="num">${u.requests}</td><td class="num">${Number(u.tokens).toLocaleString()}</td>
+       <td class="num"><button class="btn small" data-act="user-toggle" data-name="${esc(u.name)}" data-on="${u.enabled ? 1 : 0}">${u.enabled ? "Disable" : "Enable"}</button>
+       <button class="btn small" data-act="user-pass" data-name="${esc(u.name)}">Password</button>
+       <button class="btn small danger" data-act="user-remove" data-name="${esc(u.name)}">Remove</button></td></tr>`).join("") + "</table>"
+    : `<div class="empty">No users yet. ${s.require_login ? "Add one below before starting." : "Login is off, so anyone on the network can chat as a guest."}</div>`;
+  const guests = Object.entries(p.guests);
+  if (guests.length) $("sh-users").innerHTML += '<div class="note">Guests today: ' + guests.map(([n, v]) => `${esc(n)} (${v.requests})`).join(", ") + "</div>";
+  if (!shareFilled) {
+    SHARE_KEYS.forEach(k => $("ss-" + k).value = s[k]);
+    $("ss-require_login").checked = s.require_login; $("ss-lan_only").checked = s.lan_only;
+    const opts = ["0.0.0.0"].concat(p.addresses); if (!opts.includes(s.bind)) opts.push(s.bind);
+    $("ss-bind").innerHTML = opts.map(a => `<option value="${esc(a)}">${a === "0.0.0.0" ? "all networks" : esc(a)}</option>`).join(""); $("ss-bind").value = s.bind;
+    shareFilled = true;
+  }
+}
+const shareDo = (path, body, msg) => run(() => api(path, body), msg).then(loadShare);
+const activeTab = () => document.querySelector("section.on").id;
+function go(tab) {
+  document.querySelectorAll("section").forEach(x => x.classList.toggle("on", x.id === tab));
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
+  if (tab === "tools") loadTools();
+  if (tab === "download" && !$("starters").innerHTML) loadStarters();
+  if (tab === "server") loadLog();
+  if (tab === "network") loadShare();
+  history.replaceState(null, "", "#" + tab);
+  window.scrollTo(0, 0);
+}
+async function loadLog() {
+  try { const el = $("srv-log"), r = await api("/api/server/logs"), stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+    el.textContent = r.text || "No log yet."; if (stick) el.scrollTop = el.scrollHeight; } catch (e) {}
+}
+async function loadStarters() {
+  const r = await api("/api/hf/starters"), ram = S.sys.ram / 2 ** 30, vram = Math.max(0, ...S.sys.gpus.map(g => g.vram)) / 2 ** 30;
+  const chip = x => {
+    const tag = vram && x.need * 1.1 <= vram ? '<span class="pill ok">fits GPU</span>' : x.need <= ram * 0.8 ? '<span class="pill warn">fits RAM</span>' : '<span class="pill bad">too large</span>';
+    return `<button class="chip" data-act="hf-open" data-repo="${esc(x.repo)}"><b>${esc(x.label)}</b> ${tag}<small>${esc(x.note)} &middot; ~${x.need} GB</small></button>`;
+  };
+  const fams = [...new Set(r.starters.map(x => x.family))];
+  $("starters").innerHTML = fams.map(f => `<div style="margin-bottom:12px"><label>${esc(f)}</label><div class="chips">${r.starters.filter(x => x.family === f).map(chip).join("")}</div></div>`).join("");
+}
+async function loadTools() {
+  try { toolsData = await api("/api/tools"); } catch (e) { return; }
+  const t = toolsData, row = (x, actions) => `<tr><td><b>${esc(x.name)}</b><div class="muted">${esc(x.about)}</div>${x.path ? `<div class="muted mono">${esc(x.path)}</div>` : ""}</td>
+    <td>${x.installed ? `<span class="pill ok">${esc(x.version || "installed")}</span>` : '<span class="pill warn">missing</span>'}</td><td class="num">${actions}</td></tr>`;
+  $("tool-list").innerHTML = "<table>" +
+    t.catalog.map(x => row(x, x.managed ? `<button class="btn small" data-act="tool-install" data-id="${x.id}">Update</button> <button class="btn small danger" data-act="tool-uninstall" data-id="${x.id}">Remove</button>`
+      : x.installed ? '<span class="muted">on your system</span>'
+      : `<button class="btn small primary" data-act="tool-install" data-id="${x.id}">Download</button> <button class="btn small" data-act="tool-file" data-id="${x.id}">From file</button>`)).join("") +
+    t.system.map(x => row(x, x.installed ? '<span class="muted">on your system</span>' : `<span class="muted">${esc(x.hint)}</span>`)).join("") +
+    t.bundled.map(x => `<tr><td><b>${esc(x.name)}</b><div class="muted">${esc(x.about)}</div></td><td>${x.installed ? '<span class="pill ok">with engine</span>' : '<span class="pill warn">needs engine</span>'}</td><td></td></tr>`).join("") + "</table>" +
+    (t.catalog.some(x => !x.installed) ? '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="tool-all">Download everything missing</button></div>' : "");
+  if (!$("ut-quant").innerHTML) $("ut-quant").innerHTML = t.quant_types.map(q => `<option>${q}</option>`).join("");
+}
+async function hfOpen(repo) {
+  $("hf-files-card").style.display = "block"; $("hf-repo").textContent = repo; $("hf-files").innerHTML = '<div class="empty">Loading files</div>';
+  try {
+    const r = await api("/api/hf/files?repo=" + encodeURIComponent(repo));
+    $("hf-repo").textContent = r.repo;
+    $("hf-files").innerHTML = r.files.length ? "<table><tr><th>File</th><th>Quant</th><th class='num'>Size</th><th></th><th></th></tr>" + r.files.map(f =>
+      `<tr><td class="mono">${esc(f.path)}${f.mmproj ? ' <span class="pill">vision add-on</span>' : ""}</td><td>${esc(f.quant || "-")}</td><td class="num">${size(f.size)}</td><td>${f.mmproj ? "" : fit(f.size)}</td>
+       <td class="num"><button class="btn small primary" data-act="hf-dl" data-repo="${esc(r.repo)}" data-file="${esc(f.path)}">Download</button></td></tr>`).join("") + "</table>" +
+       '<div class="note">Not sure which? Q4_K_M is the usual balance of size and quality. Bigger files are more accurate and slower.</div>'
+      : `<div class="empty">This repository has no GGUF files, so it cannot be served directly. Search for "${esc(r.repo.split("/")[1])} GGUF" to find a converted version.</div>`;
+    $("hf-files-card").scrollIntoView({behavior: "smooth", block: "nearest"});
+  } catch (e) { $("hf-files").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function hfSearch() {
+  const q = $("hf-q").value.trim(); if (!q) return;
+  if (/^(https?:\/\/)?(huggingface\.co\/|hf\.co\/)?[\w.\-]+\/[\w.\-]+\/?$/.test(q)) return hfOpen(q);
+  $("hf-results").innerHTML = '<div class="empty">Searching</div>';
+  try {
+    const r = await api("/api/hf/search?q=" + encodeURIComponent(q));
+    $("hf-results").innerHTML = r.results.length ? "<table><tr><th>Repository</th><th class='num'>Downloads</th><th class='num'>Likes</th><th></th></tr>" + r.results.map(x =>
+      `<tr><td class="mono">${esc(x.id)}${x.gated ? ' <span class="pill warn">gated</span>' : ""}</td><td class="num">${Number(x.downloads).toLocaleString()}</td><td class="num">${x.likes}</td>
+       <td class="num"><button class="btn small" data-act="hf-open" data-repo="${esc(x.id)}">Files</button></td></tr>`).join("") + "</table>"
+      : '<div class="empty">No GGUF repositories match that search.</div>';
+  } catch (e) { $("hf-results").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+// path picker
+function browse(target, mode, ext, title) {
+  return new Promise(res => { pk = {target, mode, ext: ext || ".gguf", res};
+    $("pk-title").textContent = title || (mode === "dir" ? "Choose a folder" : mode === "file" ? "Choose a file" : "Choose a model file or a folder");
+    $("pk-choose").style.display = mode === "file" ? "none" : "";
+    $("picker").showModal(); pkLoad(target && $(target) ? $(target).value : ""); });
+}
+async function pkLoad(path) {
+  let r; try { r = await api(`/api/fs?path=${encodeURIComponent(path)}&ext=${encodeURIComponent(pk.ext)}`); }
+  catch (e) { if (path) return pkLoad(""); return; }
+  pk.cur = r.path; $("pk-path").value = r.path; $("pk-choose").disabled = !r.path;
+  $("pk-list").innerHTML = (r.path ? `<button data-act="pk-dir" data-path="${esc(r.parent)}">.. (up)</button>` : "") +
+    r.dirs.map(d => `<button data-act="pk-dir" data-path="${esc(d.path)}">&#128193; ${esc(d.name)}</button>`).join("") +
+    (pk.mode === "dir" ? "" : r.files.map(f => `<button data-act="pk-file" data-path="${esc(f.path)}">${esc(f.name)} <span class="muted">${size(f.size)}</span></button>`).join("")) ||
+    '<div class="empty">Nothing here</div>';
+}
+function pkDone(value) { $("picker").close(); if (value && pk.target && $(pk.target)) $(pk.target).value = value; pk.res(value); }
+
+const startBody = model => ({model, ctx: $("st-ctx").value, gpu_layers: $("st-ngl").value || "auto", threads: $("st-threads").value || 0, port: $("st-port").value, extra_args: $("st-extra").value});
+const A = {
+  "compute": d => run(() => api("/api/compute", {mode: d.mode})),
+  "srv-start": () => { const m = $("st-model").value; if (!m) return toast("Add a model first.", true); run(() => api("/api/server/start", startBody(m))); },
+  "start-model": d => { go("server"); $("st-model").value = d.id; run(() => api("/api/server/start", startBody(d.id))); },
+  "srv-stop": () => run(() => api("/api/server/stop", {}), "Server stopped"),
+  "srv-chat": () => window.open(S.server.base_url.replace(/\/v1$/, "/"), "_blank", "noopener"),
+  "srv-test": async () => { $("srv-test-out").textContent = "Asking the model..."; try { const r = await api("/api/server/test", {});
+      $("srv-test-out").textContent = `Reply: "${r.reply}"  (${r.tokens} tokens in ${r.seconds}s${r.tokens_per_second ? ", " + r.tokens_per_second + " tokens/s" : ""})`; }
+      catch (e) { $("srv-test-out").textContent = e.message; } },
+  "copy-url": () => navigator.clipboard.writeText(S.server.base_url).then(() => toast("Copied")),
+  "import": () => { const p = $("imp-path").value.trim(); if (!p) return toast("Enter or browse to a path first.", true); run(() => api("/api/models/import", {path: p, mode: $("imp-mode").value})); },
+  "export": async d => { const dest = await browse(null, "dir", "", "Save " + d.id + " to which folder?"); if (dest) run(() => api("/api/models/export", {id: d.id, dest})); },
+  "remove": d => { const del = d.src !== "linked";
+      if (confirm(del ? `Delete ${d.id} from disk? This cannot be undone.` : `Unlink ${d.id}? The file stays on disk.`)) run(() => api("/api/models/remove", {id: d.id, delete: del}), r => r.message); },
+  "hf-search": hfSearch, "hf-open": d => hfOpen(d.repo),
+  "hf-dl": d => run(() => api("/api/hf/download", {repo: d.repo, file: d.file}), "Download started"),
+  "eng-install": d => run(() => api("/api/engine/install", {name: d.name})),
+  "eng-remove": d => confirm("Remove this engine build?") && run(() => api("/api/engine/remove", {folder: d.folder}), r => r.message),
+  "eng-list": async () => { $("engine-assets").innerHTML = '<div class="empty">Loading</div>'; try { const r = await api("/api/engine/assets");
+      $("engine-assets").innerHTML = `<div class="note">llama.cpp ${esc(r.tag)}</div><table>` + r.assets.map(a => `<tr><td class="mono">${esc(a.name)}${a.recommended ? ' <span class="pill ok">recommended</span>' : ""}
+        <div class="muted" style="font-family:inherit">${esc(a.note)}</div></td><td class="num">${size(a.size)}</td>
+        <td class="num"><button class="btn small" data-act="eng-install" data-name="${esc(a.name)}">Install</button></td></tr>`).join("") + "</table>"; }
+      catch (e) { $("engine-assets").innerHTML = `<div class="empty">${esc(e.message)}</div>`; } },
+  "eng-archive": async () => { const p = await browse(null, "file", ".zip,.tar.gz,.tgz", "Choose a llama.cpp release archive"); if (p) run(() => api("/api/engine/install_archive", {path: p})); },
+  "eng-custom": async () => { const p = await browse(null, "file", "llama-server,llama-server.exe", "Choose your llama-server binary"); if (p) run(() => api("/api/engine/use", {path: p}), "Custom engine set"); },
+  "tool-install": d => run(() => api("/api/tools/install", {id: d.id})),
+  "tool-all": () => toolsData.catalog.filter(x => !x.installed).forEach(x => run(() => api("/api/tools/install", {id: x.id}))),
+  "tool-file": async d => { const p = await browse(null, "file", ".zip,.tar.gz,.tgz,.exe", "Choose the downloaded archive for " + d.id); if (p) run(() => api("/api/tools/install_archive", {id: d.id, path: p})); },
+  "tool-uninstall": d => run(() => api("/api/tools/uninstall", {id: d.id}), r => r.message).then(loadTools),
+  "bench": async () => { const m = $("ut-model").value; if (!m) return toast("Add a model first.", true);
+      const r = await run(() => api("/api/tools/benchmark", {model: m})); if (r) { benchJob = r.job; $("bench-out").style.display = "block"; $("bench-out").textContent = "Running..."; } },
+  "quantize": () => { const m = $("ut-model").value; if (!m) return toast("Add a model first.", true); run(() => api("/api/tools/quantize", {model: m, type: $("ut-quant").value})); },
+  "oc-write": () => run(() => api("/api/opencode/configure", {scope: $("oc-scope").value, project_dir: $("oc-proj").value, default_model: $("oc-default").value}),
+      r => `Wrote ${r.path}` + (r.backup ? "\nPrevious version kept as " + r.backup : "")),
+  "oc-preview": async () => { try { const r = await api("/api/opencode/preview?default_model=" + encodeURIComponent($("oc-default").value));
+      $("oc-preview").style.display = "block"; $("oc-preview").textContent = r.json; } catch (e) { toast(e.message, true); } },
+  "oc-launch": () => run(() => api("/api/opencode/launch", {project_dir: $("oc-run-dir").value}), r => r.message),
+  "save-settings": () => run(() => api("/api/settings", {models_dir: $("se-models").value, host: $("se-host").value, hf_endpoint: $("se-endpoint").value,
+      hf_token: $("se-token").value, api_key: $("se-key").value}), "Saved").then(() => { $("se-token").value = $("se-key").value = ""; }),
+  "clear-secrets": () => run(() => api("/api/settings", {hf_token: "", api_key: "", clear_hf_token: true, clear_api_key: true}), "Cleared"),
+  "qr": async d => { try { const r = await api("/api/qr?text=" + encodeURIComponent(d.url)); $("qr-img").innerHTML = r.svg; $("qr-link").textContent = d.url; $("qr-link").href = d.url; $("qrdlg").showModal(); } catch (e) { toast(e.message, true); } },
+  "share-start": () => shareDo("/api/share/start", {}, "Sharing started"),
+  "share-stop": () => shareDo("/api/share/stop", {}, "Sharing stopped"),
+  "share-save": () => { const b = {bind: $("ss-bind").value, require_login: $("ss-require_login").checked, lan_only: $("ss-lan_only").checked};
+      SHARE_KEYS.forEach(k => b[k] = $("ss-" + k).value); shareDo("/api/share/settings", b, "Saved"); },
+  "user-add": () => { const name = $("su-name").value.trim(), password = $("su-pass").value; if (!name || !password) return toast("Enter a user name and a password.", true);
+      run(() => api("/api/share/user", {name, password}), r => "Added " + r.name).then(r => { if (r) { $("su-name").value = $("su-pass").value = ""; } loadShare(); }); },
+  "user-toggle": d => shareDo("/api/share/user", {name: d.name, enabled: d.on !== "1"}),
+  "user-pass": d => { const password = prompt("New password for " + d.name + " (6+ characters):"); if (password) shareDo("/api/share/user", {name: d.name, password}, "Password changed"); },
+  "user-remove": d => confirm("Remove user " + d.name + "?") && shareDo("/api/share/user/remove", {name: d.name}, "Removed " + d.name),
+  "job-cancel": d => run(() => api("/api/jobs/cancel", {id: Number(d.id)})),
+  "theme": () => { const r = document.documentElement, v = r.dataset.theme === 'light' ? 'dark' : 'light'; r.dataset.theme = v; localStorage.setItem('synhelm-theme', v); themeLabel(); },
+  "job-dismiss": d => { dismissed.add(Number(d.id)); renderJobs(); },
+  "browse": d => browse(d.target, d.mode),
+  "pk-go": () => pkLoad($("pk-path").value), "pk-dir": d => pkLoad(d.path), "pk-file": d => pkDone(d.path),
+  "pk-choose": () => pkDone(pk.cur), "pk-cancel": () => pkDone(""),
+};
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act],[data-tab],[data-go]"); if (!b || b.disabled) return;
+  if (b.dataset.tab) return go(b.dataset.tab);
+  if (b.dataset.go) return go(b.dataset.go);
+  A[b.dataset.act] && A[b.dataset.act](b.dataset);
+});
+$("hf-q").addEventListener("keydown", e => e.key === "Enter" && hfSearch());
+$("pk-path").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); pkLoad($("pk-path").value); } });
+$("qrdlg").addEventListener("click", e => { if (e.target.id !== "qr-link") $("qrdlg").close(); });
+$("picker").addEventListener("cancel", e => { e.preventDefault(); pkDone(""); });
+$("oc-scope").addEventListener("change", e => $("oc-proj-wrap").style.display = e.target.value === "project" ? "" : "none");
+refresh().then(() => { loadShare(); const t = location.hash.slice(1); if (t && $(t) && $(t).tagName === "SECTION") go(t); });
+</script>
+</body>
+</html>
