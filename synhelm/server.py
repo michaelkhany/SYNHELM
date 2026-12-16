@@ -162,7 +162,10 @@ def start(model_id: str, job, timeout: float = 0, **overrides) -> str:
     exe = engine.ensure(s["compute"], job)
     stop()
     if not _port_free(s["host"], s["port"]):
-        raise RuntimeError("Port %d is already in use by another program. Choose a different port." % s["port"])
+        from . import ports
+        who = ports.describe(s["port"]) or "another program"
+        raise RuntimeError("Port %d is in use by %s. Close it from the Ports list (Server page) or with "
+                           "`ports free %d`, or choose a different port." % (s["port"], who, s["port"]))
 
     wanted = ctx = int(s["ctx"])
     deadline = time.time() + timeout if timeout else 0

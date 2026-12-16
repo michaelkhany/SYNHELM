@@ -30,8 +30,8 @@ requirements by itself (into `data/.deps`, never into your system Python) and op
 | Compute mode | **GPU accelerated** (default) or **CPU only**. Choosing a mode installs the engine build it needs if that build is missing. |
 | Server | Start/stop, context size, GPU layers, threads, port, API key, live log, one-click test, built-in chat page. Keeps running after the panel is closed. |
 | Tools | opencode, ripgrep, fzf, fd and uv are detected or downloaded into `data/tools`. llama.cpp's benchmark and quantize utilities are wired in: measure tokens per second, or make a smaller copy of a model. |
-| opencode | Writes a `synhelm` provider into opencode's global or per-project config (existing settings kept, previous file backed up), and can make a local model the default for both the main and the small model so nothing calls a cloud service. |
-
+| opencode | Writes a `synhelm` provider into opencode's global or per-project config (existing settings kept, previous file backed up), and can make a local model the default for both the main and the small model so nothing calls a cloud service. Can open opencode in a normal or an administrator terminal. |
+| Ports | Shows which program holds the model port and the sharing port, and can close it when a leftover server keeps a port busy. |
 | Network | Optionally share a chat page with other devices on your local network, with user accounts and limits. Only the chat is shared. |
 | Look | Minimal terminal style with a light/dark switch. |
 
@@ -59,7 +59,14 @@ python run.py tools bench qwen3-4b
 python run.py tools quantize my-model-f16 Q4_K_M
 python run.py opencode configure                      # --project DIR for one project
 python run.py opencode run                            # opencode in this folder, tools on PATH
+python run.py opencode run --admin                    # same, with administrator rights (UAC prompt / sudo)
+python run.py ports list                              # who holds the model and sharing ports
+python run.py ports free 8080                         # close the program holding a port (asks first; -y to skip)
 ```
+
+**Administrator mode.** `--admin`, or "Open as administrator" on the opencode page, starts opencode in an
+elevated terminal: a Windows UAC prompt, or `sudo` on macOS and Linux. The agent can then change anything on
+the computer, including system files, so use it only for tasks that need it.
 
 ## Sharing on your network
 
@@ -79,6 +86,8 @@ same network can open in a browser, at an address like `http://192.168.1.20:8090
   replies run at once, how long a login lasts, and optional instructions placed before every conversation.
 - **Saved.** Everything is kept in `data/share.json` (passwords as salted hashes) and reused on later runs.
   Changes to users and limits apply to a running gateway immediately.
+- **Visitors stay signed in** when the gateway restarts. Sign-ins are kept in `data/share_sessions.json`
+  (as hashes, not usable as cookies) until they expire, the visitor signs out, or their password changes.
 
 ```
 python run.py share adduser alice          # asks for a password

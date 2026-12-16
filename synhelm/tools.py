@@ -87,8 +87,8 @@ def _pick_asset(tool: dict, assets: list):
     return min(cands, key=lambda c: c[:2])[2] if cands else None
 
 
-def env() -> dict:
-    """Environment with every panel-installed tool (and the engine) on PATH."""
+def path_dirs() -> list:
+    """Folders of every panel-installed tool, plus the engine."""
     dirs = []
     for t in CATALOG:
         p = _local(t)
@@ -97,8 +97,13 @@ def env() -> dict:
     e = engine.find_binary()
     if e:
         dirs.append(str(Path(e).parent))
+    return list(dict.fromkeys(dirs))
+
+
+def env() -> dict:
+    """Environment with every panel-installed tool (and the engine) on PATH."""
     out = dict(os.environ)
-    out["PATH"] = os.pathsep.join(dict.fromkeys(dirs + [out.get("PATH", "")]))
+    out["PATH"] = os.pathsep.join(path_dirs() + [out.get("PATH", "")])
     return out
 
 

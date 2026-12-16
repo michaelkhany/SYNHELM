@@ -155,36 +155,67 @@ def _project(project_dir: str) -> str:
     return str(d)
 
 
-def run_foreground(project_dir: str = "", args=()) -> int:
+def admin_command(exe: str, cwd: str) -> str:
+    """Windows: the cmd.exe arguments that open opencode in `cwd` with the panel's tools on PATH.
+    An elevated process does not inherit this process's environment, so PATH is set inside it."""
+    path = ";".join(tools.path_dirs())
+    return '/k "set "PATH=%s;%%PATH%%" && cd /d "%s" && "%s""' % (path, cwd, exe)
+
+
+def _sudo_line(exe: str, cwd: str, args=()) -> list:
+    """macOS/Linux: sudo keeps your HOME (so opencode finds your config) and gets the tools on PATH."""
+    path = os.pathsep.join(tools.path_dirs() + [os.environ.get("PATH", "")])
+    return ["sudo", "--preserve-env=HOME,XDG_CONFIG_HOME,XDG_DATA_HOME,TERM", "env", "PATH=" + path, exe, *args]
+
+
+def run_foreground(project_dir: str = "", args=(), admin: bool = False) -> int:
     """Run opencode in this terminal, with panel-installed tools on PATH."""
     exe = binary()
     if not exe:
         raise RuntimeError("opencode is not installed. Install it with `tools install opencode`.")
+    cwd = _project(project_dir)
     try:
-        return subprocess.call([exe, *args], cwd=_project(project_dir), env=tools.env())
+        if admin and os.name == "nt":
+            print(launch(cwd, admin=True))
+            return 0
+        if admin:
+            return subprocess.call(_sudo_line(exe, cwd, args), cwd=cwd)
+        return subprocess.call([exe, *args], cwd=cwd, env=tools.env())
     except KeyboardInterrupt:
         return 130
 
 
-def launch(project_dir: str) -> str:
-    """Open opencode in a new terminal window (from the browser UI)."""
+def launch(project_dir: str, admin: bool = False) -> str:
+    """Open opencode in a new terminal window (from the browser UI).
+    admin=True asks the operating system for administrator rights first."""
     exe = binary()
     if not exe:
         raise RuntimeError("opencode is not installed yet. Install it from the Tools tab.")
     cwd, env = _project(project_dir), tools.env()
     if os.name == "nt":
+        if admin:
+            import ctypes
+            rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", admin_command(exe, cwd), cwd, 1)
+            if rc <= 32:
+                raise RuntimeError("Administrator rights were not granted (the prompt was cancelled or refused).")
+            return "Opened opencode as administrator in a new window"
         subprocess.Popen(["cmd.exe", "/k", exe], cwd=cwd, env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
         return "Opened opencode in a new window"
     import shlex
-    line = "cd %s && PATH=%s exec %s" % (shlex.quote(cwd), shlex.quote(env["PATH"]), shlex.quote(exe))
+    if admin:
+        line = "cd %s && exec %s" % (shlex.quote(cwd), " ".join(shlex.quote(c) for c in _sudo_line(exe, cwd)))
+    else:
+        line = "cd %s && PATH=%s exec %s" % (shlex.quote(cwd), shlex.quote(env["PATH"]), shlex.quote(exe))
+    what = "opencode with sudo (enter your password in the terminal)" if admin else "opencode"
     if sys.platform == "darwin":
         script = 'tell application "Terminal"\nactivate\ndo script "%s"\nend tell' % line.replace("\\", "\\\\").replace('"', '\\"')
         subprocess.Popen(["osascript", "-e", script])
-        return "Opened opencode in Terminal"
+        return "Opened %s in Terminal" % what
     for term, flag in (("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("konsole", "-e"),
                        ("xfce4-terminal", "-x"), ("xterm", "-e")):
         t = shutil.which(term)
         if t:
             subprocess.Popen([t, flag, "sh", "-c", line], start_new_session=True)
-            return "Opened opencode in %s" % term
-    raise RuntimeError("No terminal emulator found. Run this yourself:  python run.py opencode run \"%s\"" % cwd)
+            return "Opened %s in %s" % (what, term)
+    raise RuntimeError("No terminal emulator found. Run this yourself:  python run.py opencode run%s \"%s\""
+                       % (" --admin" if admin else "", cwd))

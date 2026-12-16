@@ -37,6 +37,7 @@ from . import config, server, sysinfo
 SHARE_FILE = config.HOME / "share.json"
 USAGE_FILE = config.HOME / "share_usage.json"
 STATE_FILE = config.HOME / "share_state.json"
+SESSIONS_FILE = config.HOME / "share_sessions.json"
 LOG_FILE = config.LOG_DIR / "share.log"
 LOGIN_PAGE = Path(__file__).resolve().parent / "static" / "login.html"
 
@@ -235,8 +236,13 @@ def start() -> dict:
         try:
             s.bind((cfg["bind"], cfg["port"]))
         except OSError:
-            raise RuntimeError("Cannot listen on %s port %d: the port is in use or the address is not "
-                               "on this computer." % (cfg["bind"], cfg["port"]))
+            from . import ports
+            who = ports.describe(cfg["port"])
+            if who:
+                raise RuntimeError("Port %d is in use by %s. Close it from the Ports list (Server page) or with "
+                                   "`ports free %d`, or choose a different port." % (cfg["port"], who, cfg["port"]))
+            raise RuntimeError("Cannot listen on %s port %d: the address is not on this computer, or the port "
+                               "is reserved." % (cfg["bind"], cfg["port"]))
     config.ensure_dirs()
     kwargs = {}
     if os.name == "nt":
@@ -275,9 +281,55 @@ def stop() -> bool:
 
 # ---- the gateway itself (runs in its own process: `share serve`) -------------
 
+class _Sessions:
+    """Sign-ins, kept on disk so visitors stay signed in when the gateway restarts.
+
+    Only a SHA-256 of each session token is stored, so the file cannot be used to
+    sign in. Each entry also remembers which password it was made with: changing a
+    user's password ends that user's existing sessions."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.data = {}
+        raw = config.read_json(SESSIONS_FILE, {})
+        now = time.time()
+        for k, v in (raw.items() if isinstance(raw, dict) else ()):
+            if isinstance(v, list) and len(v) == 3 and isinstance(v[1], (int, float)) and v[1] > now:
+                self.data[k] = (str(v[0]), float(v[1]), str(v[2]))
+
+    @staticmethod
+    def _key(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    def _save(self) -> None:
+        now = time.time()
+        self.data = {k: v for k, v in self.data.items() if v[1] > now}
+        try:
+            config.write_json(SESSIONS_FILE, {k: list(v) for k, v in self.data.items()})
+        except OSError:
+            pass
+
+    def get(self, token: str):
+        return self.data.get(self._key(token))
+
+    def add(self, token: str, user: str, expires: float, stamp: str) -> None:
+        with self.lock:
+            self.data[self._key(token)] = (user, expires, stamp)
+            self._save()
+
+    def drop(self, token: str) -> None:
+        with self.lock:
+            if self.data.pop(self._key(token), None) is not None:
+                self._save()
+
+
+def _stamp(user_record: dict) -> str:
+    return str(user_record.get("hash", ""))[:16]
+
+
 class _Gateway:
     def __init__(self):
-        self.sessions = {}                       # token -> (user, expires)
+        self.sessions = _Sessions()
         self.fails = {}                          # ip -> [count, window start]
         self.recent = collections.defaultdict(collections.deque)   # user -> request times
         self.active = 0
@@ -416,9 +468,10 @@ class _Handler(BaseHTTPRequestHandler):
             sess = self.gw.sessions.get(m.group(1))
             if sess and sess[1] > time.time():
                 u = cfg["users"].get(sess[0])
-                if u and u.get("enabled", True):
+                if u and u.get("enabled", True) and _stamp(u) == sess[2]:
                     return sess[0]
-            self.gw.sessions.pop(m.group(1), None)
+            if sess:
+                self.gw.sessions.drop(m.group(1))
         if not cfg["require_login"]:
             return "guest@" + self.client_address[0]
         return ""
@@ -447,7 +500,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/__synhelm/logout":
             m = re.search(r"synhelm_session=([A-Za-z0-9_\-]+)", self.headers.get("Cookie") or "")
             if m:
-                self.gw.sessions.pop(m.group(1), None)
+                self.gw.sessions.drop(m.group(1))
             self.send_response(303)
             self.send_header("Location", "/")
             self.send_header(*self._clear_cookie())
@@ -525,10 +578,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.gw.fails.pop(ip, None)
         token = secrets.token_urlsafe(32)
         life = cfg["session_hours"] * 3600
-        for t, (_, exp) in list(self.gw.sessions.items()):
-            if exp < now:
-                self.gw.sessions.pop(t, None)
-        self.gw.sessions[token] = (user, now + life)
+        self.gw.sessions.add(token, user, now + life, _stamp(cfg["users"][user]))
         self._log("login %s" % user)
         self._json({"user": user}, extra=[
             ("Set-Cookie", "synhelm_session=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict" % (token, life))])
@@ -539,6 +589,17 @@ class _Handler(BaseHTTPRequestHandler):
         """Open a request to llama-server. Returns (connection, response) or sends an error and returns None."""
         st = server.status()
         if st["state"] != "ready":
+            if method == "GET" and "text/html" in (self.headers.get("Accept") or ""):
+                # A person opening the page: a readable notice that retries by itself.
+                page = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,"
+                        "initial-scale=1'><meta http-equiv=refresh content=5><title>Model not running</title>"
+                        "<body style='background:#0d0d0d;color:#cfcfcf;font:16px ui-monospace,Consolas,monospace;"
+                        "padding:12vh 8vw'><p style='color:#fff;letter-spacing:.2em'>MODEL NOT RUNNING</p>"
+                        "<p>The model is not running right now. Ask the host to start it.</p>"
+                        "<p style='color:#777'>This page checks again every few seconds.</p>"
+                        "<p><a style='color:#5fd75f' href='/__synhelm/logout'>sign out</a></p>")
+                self._send(503, page.encode(), "text/html; charset=utf-8")
+                return None
             self._error(503, "The model is not running right now. Ask the host to start it.")
             return None
         headers = {"Accept": self.headers.get("Accept") or "*/*", "Accept-Encoding": accept_encoding}

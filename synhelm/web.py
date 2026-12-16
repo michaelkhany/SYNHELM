@@ -15,7 +15,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, config, engine, hf, jobs, models, opencode, qr, server, share, sysinfo, tools
+from . import __version__, config, engine, hf, jobs, models, opencode, ports, qr, server, share, sysinfo, tools
 
 STATIC = Path(__file__).resolve().parent / "static"
 _SECRET = ("api_key", "hf_token")
@@ -134,6 +134,7 @@ GET = {
     "/api/server/logs": lambda q: {"text": server.logs(int(q.get("lines") or 300))},
     "/api/tools": lambda q: tools.status(),
     "/api/share": lambda q: share.public(),
+    "/api/ports": lambda q: {"ports": ports.overview()},
     "/api/qr": lambda q: {"svg": qr.svg(q.get("text", ""))},
     "/api/opencode/preview": lambda q: {"json": opencode.preview(q.get("default_model", "")),
                                         "path": str(opencode.global_config_path())},
@@ -173,7 +174,8 @@ POST = {
     "/api/share/user": lambda b: {"name": share.set_user(_need(b, "name"), b.get("password", ""), b.get("enabled"))},
     "/api/share/user/remove": lambda b: share.remove_user(_need(b, "name")) or {"ok": True},
     "/api/opencode/configure": api_opencode_configure,
-    "/api/opencode/launch": lambda b: {"message": opencode.launch(b.get("project_dir", ""))},
+    "/api/opencode/launch": lambda b: {"message": opencode.launch(b.get("project_dir", ""), bool(b.get("admin")))},
+    "/api/ports/free": lambda b: {"message": ports.free(int(_need(b, "port")))},
 }
 
 

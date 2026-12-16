@@ -301,6 +301,11 @@ nav button.theme::before{content:"  "}
     </div>
     <div id="engine-assets" style="margin-top:10px"></div>
   </div>
+  <div class="card">
+    <h3>Ports</h3>
+    <div id="port-list"><div class="empty">Loading</div></div>
+    <div class="note">If a start fails because a port is busy, the program holding it is listed here and can be closed.</div>
+  </div>
   <div class="card"><h3>Log</h3><pre id="srv-log">No log yet.</pre></div>
 </section>
 
@@ -349,8 +354,9 @@ nav button.theme::before{content:"  "}
       <input type="text" id="oc-run-dir" class="grow" placeholder="Project folder to open">
       <button class="btn" data-act="browse" data-target="oc-run-dir" data-mode="dir">Browse</button>
       <button class="btn primary" data-act="oc-launch">Open opencode</button>
+      <button class="btn danger" data-act="oc-launch-admin">Open as administrator</button>
     </div>
-    <div class="note">Opens a terminal window with the panel's tools (ripgrep, fzf, ...) on PATH. From a terminal: <span class="mono">python run.py opencode run</span></div>
+    <div class="note">Opens a terminal window with the panel's tools (ripgrep, fzf, ...) on PATH. From a terminal: <span class="mono">python run.py opencode run</span> (add <span class="mono">--admin</span> for administrator rights).</div>
   </div>
 </section>
 
@@ -588,13 +594,22 @@ function renderJobs() {
 let timer = null;
 async function refresh() {
   clearTimeout(timer);
-  try { S = await api("/api/state"); render(); if (activeTab() === "server") loadLog(); if (activeTab() === "network") loadShare(); }
+  try { S = await api("/api/state"); render(); if (activeTab() === "server") { loadLog(); loadPorts(); } if (activeTab() === "network") loadShare(); }
   catch (e) { $("srv-state") && ($("nav-server").innerHTML = ""); }
   const busy = S && (S.jobs.some(j => j.status === "running") || S.server.state === "loading");
   timer = setTimeout(refresh, busy ? 1000 : 3000);
 }
 const themeLabel = () => { $("theme-btn").textContent = document.documentElement.dataset.theme === 'light' ? 'theme: light' : 'theme: dark'; };
 themeLabel();
+async function loadPorts() {
+  let r; try { r = await api("/api/ports"); } catch (e) { return; }
+  $("port-list").innerHTML = "<table>" + r.ports.map(p => {
+    if (!p.by.length) return `<tr><td>${esc(p.label)}</td><td class="mono">${p.port}</td><td>${p.busy ? '<span class="pill warn">in use by a program that could not be identified</span>' : '<span class="pill ok">free</span>'}</td><td></td></tr>`;
+    return p.by.map(w => `<tr><td>${esc(p.label)}</td><td class="mono">${p.port}</td>
+      <td><span class="pill ${w.kind === "model" || w.kind === "share" ? "ok" : "warn"}">in use</span> ${esc(w.name)} <span class="muted">(process ${w.pid}) &middot; ${esc(w.role)}</span></td>
+      <td class="num">${w.protected ? "" : `<button class="btn small danger" data-act="port-free" data-port="${p.port}" data-name="${esc(w.name)}" data-pid="${w.pid}" data-role="${esc(w.role)}">Close it</button>`}</td></tr>`).join("");
+  }).join("") + "</table>";
+}
 const SHARE_KEYS = ["port", "title", "session_hours", "max_tokens", "max_input_chars", "per_minute", "per_day", "max_concurrent", "system_prompt"];
 let shareFilled = false;
 async function loadShare() {
@@ -631,7 +646,7 @@ function go(tab) {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
   if (tab === "tools") loadTools();
   if (tab === "download" && !$("starters").innerHTML) loadStarters();
-  if (tab === "server") loadLog();
+  if (tab === "server") { loadLog(); loadPorts(); }
   if (tab === "network") loadShare();
   history.replaceState(null, "", "#" + tab);
   window.scrollTo(0, 0);
@@ -744,6 +759,10 @@ const A = {
   "oc-preview": async () => { try { const r = await api("/api/opencode/preview?default_model=" + encodeURIComponent($("oc-default").value));
       $("oc-preview").style.display = "block"; $("oc-preview").textContent = r.json; } catch (e) { toast(e.message, true); } },
   "oc-launch": () => run(() => api("/api/opencode/launch", {project_dir: $("oc-run-dir").value}), r => r.message),
+  "oc-launch-admin": () => confirm("Open opencode with administrator rights?\n\nThe agent will then be able to change or delete anything on this computer, including system files, without being stopped. A local model can misread an instruction. Use this only for a task that needs it, and review what it proposes before approving.") &&
+      run(() => api("/api/opencode/launch", {project_dir: $("oc-run-dir").value, admin: true}), r => r.message),
+  "port-free": d => confirm(`Close ${d.name} (process ${d.pid})?\n\nIt is ${d.role}. Anything it is doing will be interrupted.`) &&
+      run(() => api("/api/ports/free", {port: Number(d.port)}), r => r.message).then(() => { loadPorts(); loadShare(); }),
   "save-settings": () => run(() => api("/api/settings", {models_dir: $("se-models").value, host: $("se-host").value, hf_endpoint: $("se-endpoint").value,
       hf_token: $("se-token").value, api_key: $("se-key").value}), "Saved").then(() => { $("se-token").value = $("se-key").value = ""; }),
   "clear-secrets": () => run(() => api("/api/settings", {hf_token: "", api_key: "", clear_hf_token: true, clear_api_key: true}), "Cleared"),

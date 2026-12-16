@@ -5,7 +5,7 @@ import argparse
 import sys
 import time
 
-from . import __version__, bootstrap, config, engine, hf, jobs, models, opencode, server, share, sysinfo, tools
+from . import __version__, bootstrap, config, engine, hf, jobs, models, opencode, ports, server, share, sysinfo, tools
 
 
 def size(n) -> str:
@@ -249,7 +249,7 @@ def cmd_opencode(a):
     elif a.action == "install":
         return run_job("tool", "opencode", lambda j: "Installed " + opencode.install(j))
     elif a.action == "run":
-        return opencode.run_foreground(a.dir, a.args)
+        return opencode.run_foreground(a.dir, a.args, a.admin)
     return 0
 
 
@@ -290,6 +290,26 @@ def cmd_share(a):
               ["USER", "ENABLED", "MESSAGES TODAY", "TOKENS TODAY"])
     else:
         print("Users:    none yet  ->  share adduser <name>")
+    return 0
+
+
+def cmd_ports(a):
+    if a.action == "free":
+        who = ports.listeners(a.port)
+        if who and not a.yes:
+            for w in who:
+                print("Port %d is held by %s (process %d): %s" % (a.port, w["name"], w["pid"], w["role"]))
+            if input("Close it? [y/N] ").strip().lower() not in ("y", "yes"):
+                print("Left running.")
+                return 1
+        print(ports.free(a.port))
+        return 0
+    for p in ports.overview():
+        if p["by"]:
+            for w in p["by"]:
+                print("%-16s %5d  in use by %s (process %d): %s" % (p["label"], p["port"], w["name"], w["pid"], w["role"]))
+        else:
+            print("%-16s %5d  %s" % (p["label"], p["port"], "in use by an unidentified program" if p["busy"] else "free"))
     return 0
 
 
@@ -408,6 +428,7 @@ def build_parser() -> argparse.ArgumentParser:
     x = o.add_parser("show", help="print the config snippet without writing it")
     x.add_argument("--default", metavar="MODEL")
     x = o.add_parser("run", help="start opencode here with the panel's tools on PATH")
+    x.add_argument("--admin", action="store_true", help="run with administrator rights (UAC prompt on Windows, sudo elsewhere)")
     x.add_argument("dir", nargs="?", default="", help="project folder (default: current)")
     x.add_argument("args", nargs=argparse.REMAINDER, help="arguments passed to opencode")
 
@@ -425,6 +446,12 @@ def build_parser() -> argparse.ArgumentParser:
         x.add_argument("--password", help="omit to be asked without echo")
     for name in ("enable", "disable", "deluser"):
         sh.add_parser(name).add_argument("name")
+
+    _, pt = group("ports", "see what is using SYNHELM's ports, and close it", cmd_ports)
+    pt.add_parser("list")
+    x = pt.add_parser("free", help="close the program holding a port")
+    x.add_argument("port", type=int)
+    x.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
 
     _, c = group("config", "show or change settings", cmd_config)
     c.add_parser("show")
